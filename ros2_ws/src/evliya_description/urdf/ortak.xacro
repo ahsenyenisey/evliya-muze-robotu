@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<!--
+  Ortak tanımlar: renkler ve eylemsizlik (inertia) makroları.
+  Gazebo'nun fiziği doğru hesaplayabilmesi için her parçanın kütlesi ve
+  eylemsizlik matrisi olmalı. Formüller katı cisimler için standart
+  formüllerdir (silindir, küre).
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ===== Renk paleti (docs/tasarim.md, bölüm 3) =====
+       Gece mavisi gövde + pirinç süsler: Osmanlı dönemi eşyalarına gönderme.
+       Renkler her görsel parçanın İÇİNE yazılıyor (xacro:renk makrosu);
+       böylece RViz'de robot gri görünmüyor. -->
+  <xacro:property name="renkler" value="${dict(
+      gece_mavisi  = '0.08 0.12 0.32 1',
+      pirinc       = '0.80 0.62 0.26 1',
+      koyu_gri     = '0.15 0.15 0.17 1',
+      metal        = '0.60 0.62 0.65 1',
+      fener_sarisi = '1.00 0.82 0.35 1',
+      lidar_mavisi = '0.20 0.70 0.90 1')}"/>
+
+  <!-- Kullanım: <xacro:renk ad="pirinc"/> -->
+  <xacro:macro name="renk" params="ad">
+    <material name="${ad}"><color rgba="${renkler[ad]}"/></material>
+  </xacro:macro>
+
+  <!-- Silindir: eksen z yönünde, r yarıçap, h yükseklik -->
+  <xacro:macro name="silindir_inertia" params="m r h *origin">
+    <inertial>
+      <xacro:insert_block name="origin"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(3*r*r+h*h)/12}" ixy="0" ixz="0"
+               iyy="${m*(3*r*r+h*h)/12}" iyz="0"
+               izz="${m*r*r/2}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="kure_inertia" params="m r">
+    <inertial>
+      <mass value="${m}"/>
+      <inertia ixx="${2*m*r*r/5}" ixy="0" ixz="0"
+               iyy="${2*m*r*r/5}" iyz="0"
+               izz="${2*m*r*r/5}"/>
+    </inertial>
+  </xacro:macro>
+
+</robot>

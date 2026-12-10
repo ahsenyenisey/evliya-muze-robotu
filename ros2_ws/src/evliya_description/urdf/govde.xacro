@@ -1,0 +1,196 @@
+<?xml version="1.0"?>
+<!--
+  EVLİYA gövdesi: yuvarlak gövde + pirinç şerit + kavuk + ön fener
+                  + iki tahrikli tekerlek + iki caster.
+
+  KOORDİNAT SİSTEMİ (ROS standardı REP-103):
+    x → ileri (fener yönü), y → sol, z → yukarı.
+  base_link : Robotun YERDEKİ merkezi (z = 0, zemin).
+              İki tekerleğin tam ortasının altında. Robot yerinde dönerken
+              bu nokta etrafında döner. Nav2 robotun konumunu bu noktayla ölçer.
+  Aşağıdaki bütün z değerleri zeminden yüksekliktir.
+
+  Süsler (şerit, kavuk, fener) ayrı parçalar: bkz. "Süsler" bölümü.
+
+  ÜSTTEN GÖRÜNÜM (ön taraf sağda →)
+                 .-~~~~~~~-.
+              .'     ○       '.        ○  : caster (önde ve arkada)
+             /                 \
+            |  ▐█▌    ◉    ▐█▌  | ●    ▐█▌: tahrikli tekerlek
+             \                 /       ◉  : LiDAR (merkezde, en üstte)
+              '.     ○       .'        ●  : fener (ön)
+                 '-._____.-'
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ===== Ölçüler (gerekçeler: docs/tasarim.md, bölüm 3) ===== -->
+  <xacro:property name="govde_r"      value="0.21"/>   <!-- gövde yarıçapı (çap 0.42 m) -->
+  <xacro:property name="govde_h"      value="0.30"/>   <!-- gövde yüksekliği -->
+  <xacro:property name="govde_alt"    value="0.03"/>   <!-- yerden açıklık -->
+  <xacro:property name="teker_r"      value="0.05"/>   <!-- tekerlek yarıçapı -->
+  <xacro:property name="teker_w"      value="0.03"/>   <!-- tekerlek genişliği -->
+  <xacro:property name="teker_aralik" value="0.30"/>   <!-- iki teker merkezi arası -->
+  <xacro:property name="caster_r"     value="0.025"/>  <!-- caster küresi yarıçapı -->
+  <xacro:property name="caster_x"     value="0.15"/>   <!-- caster'ların merkezden uzaklığı -->
+
+  <!-- Türetilen değerler -->
+  <xacro:property name="govde_z"   value="${govde_alt + govde_h/2}"/>  <!-- gövde merkezi: 0.18 -->
+  <xacro:property name="govde_ust" value="${govde_alt + govde_h}"/>    <!-- gövde tepesi: 0.33 -->
+
+  <!-- ===== base_link: zemindeki merkez noktası =====
+       Kütlesi yok (robot_state_publisher kök bağlantıda kütle istemiyor);
+       gövdenin kütlesi aşağıdaki govde_link'te. -->
+  <link name="base_link"/>
+
+  <!-- ===== Yuvarlak gövde ===== -->
+  <link name="govde_link">
+    <!-- Ana silindir: gece mavisi -->
+    <visual>
+      <geometry><cylinder radius="${govde_r}" length="${govde_h}"/></geometry>
+      <xacro:renk ad="gece_mavisi"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="${govde_r}" length="${govde_h}"/></geometry>
+    </collision>
+
+    <!-- Kütle: bataryalar tabanda → 8 kg -->
+    <xacro:silindir_inertia m="8.0" r="${govde_r}" h="${govde_h}">
+      <origin xyz="0 0 0"/>
+    </xacro:silindir_inertia>
+  </link>
+
+  <joint name="govde_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="govde_link"/>
+    <origin xyz="0 0 ${govde_z}"/>
+  </joint>
+
+  <!-- ===== Süsler: her renk AYRI bir parçada (link) =====
+       RViz, bir parçanın içindeki bütün görselleri ilk rengiyle çiziyor.
+       Bu yüzden pirinç şerit, kavuk ve fener gövdeye sabit (fixed) eklemle
+       bağlı küçük ayrı parçalar. Kütleleri yok; sadece görünüm içindir. -->
+  <xacro:macro name="sus" params="ad renk z x:=0 *geometri">
+    <link name="${ad}_link">
+      <visual>
+        <xacro:insert_block name="geometri"/>
+        <xacro:renk ad="${renk}"/>
+      </visual>
+    </link>
+    <joint name="${ad}_joint" type="fixed">
+      <parent link="govde_link"/>
+      <child link="${ad}_link"/>
+      <origin xyz="${x} 0 ${z}"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- Pirinç şerit: gövdeyi çevreleyen ince bant -->
+  <xacro:sus ad="serit" renk="pirinc" z="0.07">
+    <geometry><cylinder radius="${govde_r + 0.003}" length="0.03"/></geometry>
+  </xacro:sus>
+
+  <!-- Alt tampon halkası: koyu gri -->
+  <xacro:sus ad="tampon" renk="koyu_gri" z="${-govde_h/2 + 0.02}">
+    <geometry><cylinder radius="${govde_r + 0.005}" length="0.04"/></geometry>
+  </xacro:sus>
+
+  <!-- Kavuk: Evliya Çelebi'nin kavuğundan esinlenen iki katlı başlık.
+       Alt katı geniş ve pirinç, üst katı dar ve lacivert. LiDAR'ın ALTINDA
+       kalır ki ışınlar robotun kendi başlığına çarpmasın. -->
+  <xacro:sus ad="kavuk" renk="pirinc" z="${govde_h/2 + 0.025}">
+    <geometry><cylinder radius="0.15" length="0.05"/></geometry>
+  </xacro:sus>
+  <xacro:sus ad="kavuk_tepe" renk="gece_mavisi" z="${govde_h/2 + 0.065}">
+    <geometry><cylinder radius="0.09" length="0.03"/></geometry>
+  </xacro:sus>
+
+  <!-- Ön fener: gece bekçisinin feneri; robotun önünü belli eder -->
+  <xacro:sus ad="fener" renk="fener_sarisi" x="${govde_r - 0.005}" z="-0.02">
+    <geometry><sphere radius="0.03"/></geometry>
+  </xacro:sus>
+
+  <!-- ===== Tahrikli tekerlekler (makro: sol ve sağ için aynı kod) =====
+       y_isaret = +1 → sol, -1 → sağ.
+       Silindir varsayılan olarak z ekseninde durur; x etrafında 90° (π/2)
+       çevirerek tekerleği dik konuma getiriyoruz. Dönme ekseni y. -->
+  <xacro:macro name="tahrik_tekeri" params="ad y_isaret">
+    <link name="${ad}_teker_link">
+      <visual>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${teker_r}" length="${teker_w}"/></geometry>
+        <xacro:renk ad="koyu_gri"/>
+      </visual>
+      <collision>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${teker_r}" length="${teker_w}"/></geometry>
+      </collision>
+      <xacro:silindir_inertia m="0.6" r="${teker_r}" h="${teker_w}">
+        <origin rpy="${pi/2} 0 0"/>
+      </xacro:silindir_inertia>
+    </link>
+
+    <!-- Jant işareti: tekerleğin döndüğünü RViz'de görebilmek için
+         (ayrı renk olduğu için ayrı parça; tekerle birlikte döner) -->
+    <link name="${ad}_jant_link">
+      <visual>
+        <geometry><cylinder radius="0.01" length="0.004"/></geometry>
+        <xacro:renk ad="pirinc"/>
+      </visual>
+    </link>
+    <joint name="${ad}_jant_joint" type="fixed">
+      <parent link="${ad}_teker_link"/>
+      <child link="${ad}_jant_link"/>
+      <origin xyz="0.025 ${y_isaret*teker_w/2} 0" rpy="${pi/2} 0 0"/>
+    </joint>
+
+    <!-- continuous: sınırsız dönebilen eklem (teker) -->
+    <joint name="${ad}_teker_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${ad}_teker_link"/>
+      <origin xyz="0 ${y_isaret*teker_aralik/2} ${teker_r}"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+
+    <!-- Lastik: yüksek sürtünme → patinaj yapmaz, odometri daha doğru olur -->
+    <gazebo reference="${ad}_teker_link">
+      <mu1>1.2</mu1>
+      <mu2>1.2</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:tahrik_tekeri ad="sol" y_isaret="1"/>
+  <xacro:tahrik_tekeri ad="sag" y_isaret="-1"/>
+
+  <!-- ===== Sarhoş tekerler (caster) =====
+       Tahrik aksı tam ortada olduğu için robot öne/arkaya yatabilir;
+       önde ve arkada birer caster dengeyi sağlar.
+       Simülasyonda caster'ı sürtünmesiz bir küre olarak modelliyoruz:
+       her yöne serbestçe kayar, tıpkı dönebilen bir sarhoş teker gibi. -->
+  <xacro:macro name="caster" params="ad x">
+    <link name="${ad}_caster_link">
+      <visual>
+        <geometry><sphere radius="${caster_r}"/></geometry>
+        <xacro:renk ad="metal"/>
+      </visual>
+      <collision>
+        <geometry><sphere radius="${caster_r}"/></geometry>
+      </collision>
+      <xacro:kure_inertia m="0.2" r="${caster_r}"/>
+    </link>
+
+    <joint name="${ad}_caster_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${ad}_caster_link"/>
+      <!-- Küre zemine değsin: merkezi yerden caster_r kadar yukarıda -->
+      <origin xyz="${x} 0 ${caster_r}"/>
+    </joint>
+
+    <gazebo reference="${ad}_caster_link">
+      <mu1>0.0</mu1>
+      <mu2>0.0</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:caster ad="on"   x="${caster_x}"/>
+  <xacro:caster ad="arka" x="${-caster_x}"/>
+
+</robot>

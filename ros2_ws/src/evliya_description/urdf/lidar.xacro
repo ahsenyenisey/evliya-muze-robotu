@@ -1,0 +1,99 @@
+<?xml version="1.0"?>
+<!--
+  SENSÖR: 360° 2D LiDAR (lazer mesafe tarayıcı)
+
+  NE YAPAR?  Dönen bir lazer çevresine ışın gönderir; yansıyan ışığın dönüş
+             süresinden her açıdaki engelin uzaklığını ölçer. Sonuç: bir
+             "mesafe listesi" (her açı için bir mesafe).
+             Haritalama (slam_toolbox), konum bulma (AMCL) ve engel görme
+             (Nav2 costmap'leri) bu veriye dayanıyor.
+
+  NEREDE?    Gövdenin tam ortasında, robotun EN ÜST noktasında (yerden ~0.44 m).
+             Neden en üstte? LiDAR'dan daha yüksek bir parça olsaydı, ışınlar
+             robotun kendi gövdesine çarpar ve robot kendini engel sanardı.
+             (Vizedeki LOKMAN'da arka ışınlar kabine çarpıyordu.)
+             Neden tam ortada? Robot yerinde dönerken LiDAR yer değiştirmez,
+             sadece döner; tarama daha kararlı olur.
+
+  GÖRÜŞ AÇISI: 360°. Benzer salonlarda konum bulmak için arkayı da görmek gerekiyor.
+
+  ROS 2:     Topic  /scan
+             Mesaj  sensor_msgs/msg/LaserScan
+             Frame  lidar_link
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Kavuğun tepesi yerden 0.41 m; LiDAR'ın merkezi onun hemen üstünde -->
+  <xacro:property name="lidar_z" value="${govde_ust + 0.11}"/>   <!-- 0.44 m -->
+
+  <link name="lidar_link">
+    <!-- Gövde: koyu silindir -->
+    <visual>
+      <origin xyz="0 0 -0.01"/>
+      <geometry><cylinder radius="0.04" length="0.035"/></geometry>
+      <xacro:renk ad="koyu_gri"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="0.04" length="0.05"/></geometry>
+    </collision>
+    <xacro:silindir_inertia m="0.17" r="0.04" h="0.05">
+      <origin xyz="0 0 0"/>
+    </xacro:silindir_inertia>
+  </link>
+
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="0 0 ${lidar_z}"/>
+  </joint>
+
+  <!-- Üstteki mavi pencere halkası (ayrı renk → ayrı parça) -->
+  <link name="lidar_pencere_link">
+    <visual>
+      <geometry><cylinder radius="0.036" length="0.012"/></geometry>
+      <xacro:renk ad="lidar_mavisi"/>
+    </visual>
+  </link>
+  <joint name="lidar_pencere_joint" type="fixed">
+    <parent link="lidar_link"/>
+    <child link="lidar_pencere_link"/>
+    <origin xyz="0 0 0.013"/>
+  </joint>
+
+  <!-- Gazebo sensör tanımı -->
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <topic>/scan</topic>
+      <!-- Mesajın frame_id'si: RViz noktaları doğru yere çizsin -->
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <update_rate>10</update_rate>          <!-- 10 Hz: saniyede 10 tarama -->
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>360</samples>           <!-- 360 ışın → yaklaşık 1° çözünürlük -->
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>   <!-- -180° -->
+            <max_angle>3.14159</max_angle>    <!-- +180° -->
+          </horizontal>
+          <vertical>
+            <samples>1</samples>             <!-- 2D: tek tarama düzlemi -->
+          </vertical>
+        </scan>
+        <range>
+          <min>0.12</min>                    <!-- 12 cm'den yakını ölçemez -->
+          <max>12.0</max>                    <!-- 12 m: en büyük salonu baştan başa görür -->
+          <resolution>0.01</resolution>
+        </range>
+        <!-- Gerçek sensörler gibi küçük bir ölçüm gürültüsü (±1 cm) -->
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+</robot>

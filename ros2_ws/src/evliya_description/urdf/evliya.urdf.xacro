@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!--
+  EVLİYA – Müze gece devriyesi robotu
+  Ana model dosyası: diğer parçaları bir araya getirir.
+
+  Dosya düzeni (her parça ayrı dosyada):
+    ortak.xacro          renkler + eylemsizlik (inertia) makroları
+    govde.xacro          yuvarlak gövde, kavuk, fener, tekerlekler, caster'lar
+    surus.gazebo.xacro   diferansiyel sürüş eklentisi (/cmd_vel → tekerlekler, /odom)
+    lidar.xacro          360° 2D LiDAR (/scan)
+
+  Gerekçeler: docs/tasarim.md
+-->
+<robot name="evliya" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:include filename="$(find evliya_description)/urdf/ortak.xacro"/>
+  <xacro:include filename="$(find evliya_description)/urdf/govde.xacro"/>
+  <xacro:include filename="$(find evliya_description)/urdf/surus.gazebo.xacro"/>
+  <xacro:include filename="$(find evliya_description)/urdf/lidar.xacro"/>
+
+</robot>

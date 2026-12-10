@@ -1,0 +1,80 @@
+<?xml version="1.0" ?>
+<!--
+  Test dünyası (Aşama 2): zemin + ışık + LiDAR'ı denemek için 3 kutu.
+  Robotu klavyeyle sürmeyi ve sensörü denemeyi müze dünyasından önce burada yapıyoruz.
+-->
+<sdf version="1.10">
+  <world name="bos_dunya">
+
+    <!-- Fizik: 2 ms adım; yazılımsal render altında işlemciyi rahatlatır -->
+    <physics name="2ms" type="ignored">
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <!-- Dünya eklentileri. Dünya dosyasında eklenti tanımlanınca varsayılanlar
+         yüklenmez, bu yüzden hepsini açıkça yazıyoruz. -->
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <!-- LiDAR (gpu_lidar) bu sistem olmadan veri üretmez.
+         ogre: konteynerde ekran kartı yok, hafif render motoru gerekiyor. -->
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors">
+      <render_engine>ogre</render_engine>
+    </plugin>
+
+    <scene>
+      <ambient>0.75 0.75 0.75 1</ambient>
+      <background>0.10 0.12 0.20 1</background>
+      <shadows>false</shadows>  <!-- gölgeler yazılımsal render'da çok yavaş -->
+    </scene>
+
+    <light type="directional" name="isik">
+      <cast_shadows>false</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.3 0.2 -1</direction>
+    </light>
+
+    <model name="zemin">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>30 30</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>30 30</size></plane></geometry>
+          <material><ambient>0.55 0.45 0.35 1</ambient><diffuse>0.55 0.45 0.35 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- LiDAR testi için kutular: önde, solda, arkada -->
+    <model name="kutu_on">
+      <static>true</static><pose>2.0 0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.5 1.0 0.8</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.5 1.0 0.8</size></box></geometry>
+          <material><ambient>0.9 0.85 0.7 1</ambient><diffuse>0.9 0.85 0.7 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="kutu_sol">
+      <static>true</static><pose>0 1.5 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>1.0 0.3 0.8</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.0 0.3 0.8</size></box></geometry>
+          <material><ambient>0.9 0.85 0.7 1</ambient><diffuse>0.9 0.85 0.7 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="kutu_arka">
+      <static>true</static><pose>-2.5 -0.5 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><cylinder><radius>0.3</radius><length>0.8</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.3</radius><length>0.8</length></cylinder></geometry>
+          <material><ambient>0.9 0.85 0.7 1</ambient><diffuse>0.9 0.85 0.7 1</diffuse></material></visual>
+      </link>
+    </model>
+
+  </world>
+</sdf>

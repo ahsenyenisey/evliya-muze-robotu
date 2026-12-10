@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>evliya_navigation</name>
+  <version>0.1.0</version>
+  <description>EVLİYA için müze dünyası, haritalama (slam_toolbox), konum bulma (AMCL) ve navigasyon (Nav2) launch ve ayar dosyaları</description>
+  <maintainer email="169367103+ahsenyenisey@users.noreply.github.com">Ahsen Yenisey</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>evliya_description</exec_depend>
+  <exec_depend>ros_gz_sim</exec_depend>
+  <exec_depend>ros_gz_bridge</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <exec_depend>xacro</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
