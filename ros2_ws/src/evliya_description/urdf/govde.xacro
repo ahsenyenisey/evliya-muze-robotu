@@ -119,9 +119,11 @@
         <geometry><cylinder radius="${teker_r}" length="${teker_w}"/></geometry>
         <xacro:renk ad="koyu_gri"/>
       </visual>
+      <!-- Çarpışma şekli KÜRE (görünüş silindir kalır). Silindir tekerlek fizik
+           motorunda zemine birkaç noktadan değip dönüşlerde kayıyordu; küre zemine
+           tek noktadan değer, tekerlek kaymaz ve odometri doğru kalır. -->
       <collision>
-        <origin rpy="${pi/2} 0 0"/>
-        <geometry><cylinder radius="${teker_r}" length="${teker_w}"/></geometry>
+        <geometry><sphere radius="${teker_r}"/></geometry>
       </collision>
       <xacro:silindir_inertia m="0.6" r="${teker_r}" h="${teker_w}">
         <origin rpy="${pi/2} 0 0"/>
@@ -180,8 +182,11 @@
     <joint name="${ad}_caster_joint" type="fixed">
       <parent link="base_link"/>
       <child link="${ad}_caster_link"/>
-      <!-- Küre zemine değsin: merkezi yerden caster_r kadar yukarıda -->
-      <origin xyz="${x} 0 ${caster_r}"/>
+      <!-- Küre yerden 2 mm yukarıda: robotun ağırlığı tahrik tekerlerine biner,
+           tekerlekler zemini iyi tutar (kaymaz). Robot öne/arkaya yatarsa caster
+           yere değip dengeyi sağlar. Tam zemin seviyesinde olunca ağırlığı
+           caster'lar taşıyor, tekerlekler dönüşte kayıyordu. -->
+      <origin xyz="${x} 0 ${caster_r + 0.002}"/>
     </joint>
 
     <gazebo reference="${ad}_caster_link">

@@ -17,6 +17,7 @@ Başlattıkları:
   ros2 launch evliya_navigation robot.launch.py rviz:=true                  # boş test dünyası
   ros2 launch evliya_navigation robot.launch.py dunya:=muze.sdf rviz:=true  # başka dünya
   ros2 launch evliya_navigation robot.launch.py x:=1.0 y:=2.0 yaw:=1.57     # başlangıç konumu
+  ros2 launch evliya_navigation robot.launch.py gazebo_arayuz:=false        # Gazebo penceresiz (daha hızlı)
 """
 import os
 
@@ -53,6 +54,9 @@ def generate_launch_description():
         DeclareLaunchArgument('y', default_value='0.0', description='Başlangıç y (m)'),
         DeclareLaunchArgument('yaw', default_value='0.0', description='Başlangıç yönü (rad)'),
         DeclareLaunchArgument('rviz', default_value='false', description='RViz açılsın mı'),
+        DeclareLaunchArgument('gazebo_arayuz', default_value='true',
+                              description='false: Gazebo penceresi açılmaz, simülasyon arka planda '
+                                          'çalışır (işlemci rahatlar; RViz yine açılır)'),
         DeclareLaunchArgument('rviz_ayari',
                               default_value=os.path.join(desc_pkg, 'rviz', 'evliya.rviz'),
                               description='RViz ayar dosyası'),
@@ -61,15 +65,24 @@ def generate_launch_description():
     # Xacro'yu çalıştırıp düz URDF metnine çeviriyoruz
     robot_description = ParameterValue(Command(['xacro ', xacro_dosyasi]), value_type=str)
 
-    # 1) Gazebo
+    # 1) Gazebo: sunucu (fizik + sensörler) ve pencere (GUI) AYRI süreçler.
+    #   Birlikte açılınca sunucu bazen pencerenin "hangi dünya?" cevabını beklerken
+    #   kilitleniyordu (robot "Requesting list of world names" diye bekleyip doğmuyordu).
+    #   Ayrı açınca sunucu pencereyi hiç beklemez.
     #   -r                   : açılır açılmaz simülasyonu başlat (Play'e basmaya gerek yok)
+    #   -s / -g              : sadece sunucu / sadece pencere
     #   --render-engine ogre : Hafif render motoru (Ogre1). Konteynerde ekran kartı yok,
     #                          görüntüyü işlemci çiziyor; varsayılan Ogre2 çok ağır kalıyor.
     dunya_yolu = PathJoinSubstitution([nav_pkg, 'worlds', dunya])
+    gz_launch = os.path.join(ros_gz_sim_pkg, 'launch', 'gz_sim.launch.py')
     gazebo = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(ros_gz_sim_pkg, 'launch', 'gz_sim.launch.py')),
-        launch_arguments={'gz_args': ['-r --render-engine ogre ', dunya_yolu]}.items(),
+        PythonLaunchDescriptionSource(gz_launch),
+        launch_arguments={'gz_args': ['-r -s --render-engine ogre ', dunya_yolu]}.items(),
+    )
+    gazebo_pencere = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(gz_launch),
+        launch_arguments={'gz_args': '-g --render-engine ogre'}.items(),
+        condition=IfCondition(LaunchConfiguration('gazebo_arayuz')),
     )
 
     # 2) robot_state_publisher
@@ -109,4 +122,4 @@ def generate_launch_description():
         output='screen',
     )
 
-    return LaunchDescription(argumanlar + [gazebo, rsp, spawn, kopru, rviz])
+    return LaunchDescription(argumanlar + [gazebo, gazebo_pencere, rsp, spawn, kopru, rviz])
