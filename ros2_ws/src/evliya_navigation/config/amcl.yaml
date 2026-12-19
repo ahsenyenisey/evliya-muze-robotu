@@ -1,0 +1,89 @@
+# =====================================================================
+# AMCL + map_server ayarları – EVLİYA konum bulma (ödevin 2. adımı)
+#
+# Taban: Nav2'nin kendi örneği (nav2_bringup/params/nav2_params.yaml, Lyrical).
+# "# DEĞİŞTİ" yazan satırlar EVLİYA ve müze için değiştirdiklerimiz veya
+# eklediklerimiz; gerekçeleri yanlarında. Diğer satırlar varsayılan değerinde.
+#
+# AMCL nasıl çalışır?
+#   1) Robotun olabileceği yerleri parçacıklarla (RViz'deki oklar) tahmin eder.
+#   2) Robot hareket edince parçacıkları odometriye göre kaydırır.
+#   3) Her parçacık için "robot burada olsaydı LiDAR ne görürdü?" diye bakıp puan verir.
+#   4) Düşük puanlılar elenir, yüksek puanlılar çoğalır; bulut toparlanır.
+# Sonuç: map → odom dönüşümü (haritalamada bunu slam_toolbox yayınlıyordu).
+# =====================================================================
+map_server:
+  ros__parameters:
+    use_sim_time: true            # DEĞİŞTİ: Gazebo saati (ödev şartı)
+    # DEĞİŞTİ: haritalama adımında kaydettiğimiz müze haritası
+    yaml_filename: "$(find-pkg-share evliya_navigation)/maps/muze_haritasi.yaml"
+
+amcl:
+  ros__parameters:
+
+    # ---- ROS bağlantıları ----
+    use_sim_time: true            # DEĞİŞTİ: Gazebo saati (ödev şartı)
+    global_frame_id: "map"
+    odom_frame_id: "odom"
+    base_frame_id: "base_link"    # DEĞİŞTİ: varsayılan base_footprint; EVLİYA'da robotun yerdeki merkezi base_link
+    scan_topic: scan
+    tf_broadcast: true            # map → odom dönüşümünü AMCL yayınlar
+    transform_tolerance: 1.0
+
+    # ---- Başlangıç konumu (HARİTA koordinatı) ----
+    # Harita orijini robotun haritalamaya başladığı yer: harita = dünya - (1.2, 2.0).
+    # Şarj istasyonundan başlayan robot bu yüzden haritada (0, 0, 0)'dadır.
+    # lokalizasyon.launch.py'deki baslangic_x/y/yaw argümanları bu değerlerin yerine geçer.
+    set_initial_pose: true        # DEĞİŞTİ: false → true; RViz'den elle konum vermeden başlasın
+    initial_pose:                 # DEĞİŞTİ: şarj istasyonunun haritadaki yeri
+      x: 0.0
+      y: 0.0
+      z: 0.0
+      yaw: 0.0
+
+    # ---- Robotun hareket modeli ----
+    robot_model_type: "nav2_amcl::DifferentialMotionModel"   # EVLİYA iki tekerlekli (diferansiyel)
+    # alpha1-4: odometriye ne kadar güvenmediğimiz (büyük = bulut hareketle daha çok yayılır)
+    alpha1: 0.2                   # dönüşün dönüşte yarattığı hata
+    alpha2: 0.2                   # ilerlemenin dönüşte yarattığı hata
+    alpha3: 0.2                   # ilerlemenin ilerlemede yarattığı hata
+    alpha4: 0.2                   # dönüşün ilerlemede yarattığı hata
+    alpha5: 0.2                   # yalnızca her yöne gidebilen robotlarda kullanılır
+
+    # ---- Parçacıklar ----
+    min_particles: 500            # konum netleşince bu sayıya iner, işlemci rahatlar
+    max_particles: 5000           # DEĞİŞTİ: 2000 → 5000; parçacıklar tüm müzeye (~280 m²) dağıtılınca doğru yere yeterince düşsün
+    pf_err: 0.05
+    pf_z: 0.99
+    resample_interval: 1
+    random_seed: -1
+
+    # ---- Ne zaman güncellensin? ----
+    update_min_d: 0.15            # DEĞİŞTİ: 0.25 → 0.15 m; robot yavaş (en çok 0.3 m/s), bulut daha erken toparlansın
+    update_min_a: 0.15            # DEĞİŞTİ: 0.2 → 0.15 rad; yerinde dönerken de daha sık güncellensin
+
+    # ---- LiDAR modeli ----
+    laser_model_type: "likelihood_field"   # ışının ucu haritadaki bir duvara ne kadar yakın?
+    laser_min_range: 0.12         # DEĞİŞTİ: LiDAR'ın en kısa menzili (lidar.xacro)
+    laser_max_range: 12.0         # DEĞİŞTİ: 100 m → 12 m; LiDAR'ın gerçek menzili
+    max_beams: 60                 # 360 ışından 60'ı kullanılır (6 derecede bir)
+    laser_likelihood_max_dist: 2.0
+    sigma_hit: 0.2
+    z_hit: 0.5
+    z_rand: 0.5
+    z_max: 0.05
+    z_short: 0.05
+    lambda_short: 0.1
+    do_beamskip: false
+    beam_skip_distance: 0.5
+    beam_skip_error_threshold: 0.9
+    beam_skip_threshold: 0.3
+
+    # ---- Kurtarma ----
+    # 0.0 = kapalı: AMCL yanlış yerde olduğunu fark etse de kendiliğinden rastgele
+    # parçacık eklemez. Yanlış başlangıç testinde etkisini karşılaştıracağız.
+    recovery_alpha_slow: 0.0
+    recovery_alpha_fast: 0.0
+
+    save_pose_rate: 0.5
+    introspection_mode: "disabled"
