@@ -80,8 +80,11 @@ amcl:
     beam_skip_threshold: 0.3
 
     # ---- Kurtarma ----
-    # 0.0 = kapalı: AMCL yanlış yerde olduğunu fark etse de kendiliğinden rastgele
-    # parçacık eklemez. Yanlış başlangıç testinde etkisini karşılaştıracağız.
+    # 0.0 = kapalı (varsayılan): AMCL kendiliğinden rastgele parçacık eklemez.
+    # Yanlış başlangıç testinde 0.001 / 0.1 ile denedik, robot yine toparlanamadı.
+    # Bu ayar LiDAR uyumu ESKİSİNE GÖRE kötüleşince devreye girer; bizim testte uyum
+    # baştan beri kötü olduğu için bir düşüş görmüyor. Bu yüzden kapalı bıraktık.
+    # Kurtarma: /reinitialize_global_localization + dönüp gezmek, ya da 2D Pose Estimate.
     recovery_alpha_slow: 0.0
     recovery_alpha_fast: 0.0
 
