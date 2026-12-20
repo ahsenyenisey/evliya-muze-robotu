@@ -133,3 +133,12 @@ Robot salonda gezdirildi ve koridora çıkarıldı. Hata bütün yol boyunca 6,4
 | RViz ekranı bir kez dondu, AMCL çalışmaya devam etti | Bulunamadı | Yalnızca RViz'i kapatıp yeniden açmak |
 | Simülasyon tam kapanmadan yenisi açılınca AMCL başlamadı | İki Gazebo aynı anda saat yayınlıyor, zaman geri atlıyor | Launch'ı `Ctrl+C` ile kapatmak, gerekirse `docker restart evliya-ros` |
 | `rqt_tf_tree` ağacı eksik gösterdi | Araç açılır açılmaz az veri toplamış oluyor | Birkaç saniye bekleyip yenile düğmesine basmak |
+
+## 9. Katkı (İsa Şebib)
+
+- Konum bulma: `amcl.yaml`, `lokalizasyon.launch.py` ve `konum_bulma.rviz`
+- AMCL tahmininin robotun Gazebo'daki gerçek konumuyla karşılaştırılması
+- Yanlış başlangıç testi, kurtarma yöntemlerinin ve parçacık sayısının denenmesi
+- TF ağacı ekran görüntüsü ve sistem şeması
+- README'nin ve raporun konum bulma bölümleri
+- Grup raporunun ve sunumun birleştirilmesi
