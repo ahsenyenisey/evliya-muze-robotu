@@ -1,0 +1,55 @@
+// EVLİYA sistem şeması (düğümler, topic'ler, TF).
+// Konum bulma modu çalışırken "ros2 node info" çıktısından çıkarıldı.
+// Yeniden üretmek için (konteyner terminalinde, /ws klasöründe):
+//   dot -Tpng -Gdpi=130 docs/img/sistem_semasi.dot -o docs/img/sistem_semasi.png
+// Hüseyin: Nav2 kutusundaki düğümleri kendi navigation.launch.py dosyana göre güncelle.
+digraph evliya {
+  rankdir=LR; newrank=true; nodesep=0.35; ranksep=1.1; fontname="DejaVu Sans"; fontsize=13;
+  node [fontname="DejaVu Sans", fontsize=12, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#33527a"];
+  edge [fontname="DejaVu Sans Mono", fontsize=10, color="#444444"];
+
+  gazebo [label="Gazebo (muze.sdf)\nfizik · LiDAR · DiffDrive", fillcolor="#fdebd0", color="#a8641b"];
+  harita [label="muze_haritasi\n.pgm + .yaml", shape=note, style=filled, fillcolor="#f4f4f4", color="#777777"];
+  kopru [label="kopru\n(ros_gz_bridge)"];
+  rsp [label="robot_state_publisher"];
+  rviz [label="rviz"];
+  teleop [label="teleop_twist_keyboard\n(elle sürüş)"];
+
+  subgraph cluster_konum {
+    label="Konum bulma (İsa)"; style="rounded,filled"; fillcolor="#e9f7ec"; color="#3c8c4f";
+    map_server; amcl;
+    yonetici [label="lifecycle_manager_\nlocalization"];
+  }
+  subgraph cluster_nav {
+    label="Navigasyon – Nav2 (Hüseyin tamamlayacak)"; style="rounded,dashed"; color="#999999"; fontcolor="#777777";
+    nav2 [label="Nav2 düğümleri\nplanlayıcı · kontrolcü · costmap'ler", style="rounded,dashed", color="#999999", fontcolor="#777777"];
+  }
+  subgraph cluster_tf {
+    label="TF ağacı (kim yayınlıyor?)"; style="rounded,filled"; fillcolor="#f7f0fa"; color="#7d4b94";
+    node [shape=ellipse, style=filled, fillcolor=white, color="#7d4b94"];
+    edge [color="#7d4b94"];
+    map -> odom [label="amcl"];
+    odom -> base_link [label="Gazebo DiffDrive\n(köprü)"];
+    base_link -> lidar_link [label="robot_state_\npublisher"];
+  }
+
+  gazebo -> kopru [label="/clock  /scan  /odom\n/tf  /joint_states"];
+  kopru -> gazebo [label="/cmd_vel"];
+  teleop -> kopru [label="/cmd_vel"];
+  kopru -> rsp [label="/joint_states"];
+  kopru -> amcl [label="/scan  /tf (odom → base_link)"];
+  kopru -> rviz [label="/scan"];
+  rsp -> amcl [label="/tf_static"];
+  rsp -> rviz [label="/robot_description"];
+  harita -> map_server [style=dotted];
+  map_server -> amcl [label="/map"];
+  map_server -> rviz [label="/map"];
+  yonetici -> map_server [style=dotted, label="configure / activate"];
+  yonetici -> amcl [style=dotted];
+  amcl -> rviz [label="/particle_cloud"];
+  rviz -> amcl [label="/initialpose", constraint=false];
+  amcl -> nav2 [label="/tf (map → odom)", style=dashed, color="#999999", fontcolor="#777777"];
+  map_server -> nav2 [label="/map", style=dashed, color="#999999", fontcolor="#777777"];
+  kopru -> nav2 [label="/scan  /odom", style=dashed, color="#999999", fontcolor="#777777"];
+  nav2 -> kopru [label="/cmd_vel", style=dashed, color="#999999", fontcolor="#777777", constraint=false];
+}
