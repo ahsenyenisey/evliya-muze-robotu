@@ -100,6 +100,7 @@ def generate_launch_description():
         executable='create',
         arguments=['-topic', 'robot_description', '-name', 'evliya',
                    '-x', x, '-y', y, '-z', '0.01', '-Y', yaw],
+        parameters=[{'use_sim_time': True}],   # ödev şartı: bütün düğümler Gazebo saatini kullanır
         output='screen',
     )
 

@@ -1,5 +1,5 @@
 # EVLİYA – Müze Gece Devriyesi Robotu
-### Aşama 1 · Tasarım Kararları ve Gerekçeleri
+### Tasarım Kararları ve Gerekçeleri
 
 > Bu doküman raporun "Görev, Robot ve Ortam" bölümünün ham hâlidir. Her kararın yanında **neden** öyle yaptığımız yazıyor. Sunumda hocanın "neden?" sorularının cevapları burada.
 
@@ -151,32 +151,35 @@ map ──► odom ──► base_link ──► lidar_link
 
 ---
 
-## 8. Klasör yapısı (planlanan)
+## 8. Klasör yapısı
 
 ```
 final/
-├── docker/ , baslat.sh , ...            ← ortam (Aşama 0, hazır)
+├── docker/ , baslat.sh , ...            ← Docker ortamı ve başlatma betikleri
 ├── docs/                                ← tasarım, rapor, ekran görüntüleri
 └── ros2_ws/src/
     ├── evliya_description/              ← robot modeli (URDF/Xacro) + RViz ayarı
     └── evliya_navigation/               ← BİZİM ana paketimiz
+        ├── launch/robot.launch.py       ← ortak: dünya + robot + köprü + RViz
         ├── launch/mapping.launch.py     ← dünya + robot + SLAM + RViz
+        ├── launch/lokalizasyon.launch.py← dünya + robot + harita + AMCL + RViz
         ├── launch/navigation.launch.py  ← dünya + robot + harita + AMCL + Nav2 + RViz
-        ├── config/                      ← slam, nav2, köprü ayarları (.yaml)
+        ├── config/                      ← slam, amcl, nav2, köprü ayarları (.yaml)
         ├── maps/                        ← kaydedilen harita (.pgm + .yaml)
         ├── worlds/                      ← müze dünyası (.sdf)
+        ├── models/                      ← haritada olmayan engel: nakliye sandığı
         ├── rviz/                        ← RViz ayarları
-        └── evliya_navigation/devriye.py ← 3 salonu sırayla gezen düğüm
+        └── scripts/                     ← muze_olustur.py (dünya üretici), devriye.py (3 salonu sırayla gezen düğüm)
 ```
 
 ---
 
-## 9. Ekip iş bölümü (taslak, onayınızla kesinleşecek)
+## 9. Ekip iş bölümü
 
 Ödev "herkes kendi işini kendi hesabından commit etsin" diyor. Bu yüzden işi ödevin üç adımına göre böldük:
 
 | Üye | Sorumluluk | Commit edeceği dosyalar |
 |---|---|---|
-| **[ÜYE 1]** | Ortam, robot modeli, müze dünyası, **haritalama** | `docker/`, `evliya_description/`, `worlds/`, `mapping.launch.py`, slam ayarı, `maps/` |
-| **[ÜYE 2]** | **Konum bulma** (AMCL) ve yanlış başlangıç testi | AMCL ayarları, test ekran görüntüleri, rapordaki konum bulma bölümü |
-| **[ÜYE 3]** | **Navigasyon** (Nav2), 3 hedef ve sandık testi | Nav2 ayarları, `navigation.launch.py`, `devriye.py` |
+| **Ahsen Yenisey** (1306230123) | Ortam, robot modeli, müze dünyası, **haritalama** | `docker/`, `evliya_description/`, `worlds/`, `mapping.launch.py`, slam ayarı, `maps/` |
+| **İsa Şebib** (1306220177) | **Konum bulma** (AMCL) ve yanlış başlangıç testi | `amcl.yaml`, `lokalizasyon.launch.py`, test ekran görüntüleri, TF ağacı, rapordaki konum bulma bölümü |
+| **Hüseyin Atay** (1306230081) | **Navigasyon** (Nav2), 3 hedef ve sandık testi | `nav2.yaml`, `navigation.launch.py`, `devriye.py`, nakliye sandığı |
