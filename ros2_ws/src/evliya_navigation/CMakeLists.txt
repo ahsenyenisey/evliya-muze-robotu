@@ -7,4 +7,8 @@ find_package(ament_cmake REQUIRED)
 install(DIRECTORY launch config worlds maps rviz
   DESTINATION share/${PROJECT_NAME})
 
+# Devriye düğümü: "ros2 run evliya_navigation devriye.py" ile çalışsın
+install(PROGRAMS scripts/devriye.py
+  DESTINATION lib/${PROJECT_NAME})
+
 ament_package()
