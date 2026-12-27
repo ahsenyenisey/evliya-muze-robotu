@@ -32,7 +32,7 @@ source install/setup.bash
 
 ```bash
 ros2 launch evliya_navigation mapping.launch.py            # müze + robot + SLAM + RViz
-ros2 run teleop_twist_keyboard teleop_twist_keyboard       # 2. terminal: robotu gezdir
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p use_sim_time:=true   # 2. terminal: robotu gezdir
 ```
 
 Harita RViz'de canlı oluşur. Bitince (3. terminal) kaydedin:
@@ -55,7 +55,7 @@ SLAM çalışmaz. Robot, kayıtlı haritada kendi yerini bulur.
 
 ```bash
 ros2 launch evliya_navigation lokalizasyon.launch.py       # müze + robot + kayıtlı harita + AMCL + RViz
-ros2 run teleop_twist_keyboard teleop_twist_keyboard       # 2. terminal: robotu gezdir
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p use_sim_time:=true   # 2. terminal: robotu gezdir
 ```
 
 RViz'deki yeşil oklar AMCL'in konum tahminleridir. Robot gezdikçe gerçek konumun çevresinde toplanırlar.
