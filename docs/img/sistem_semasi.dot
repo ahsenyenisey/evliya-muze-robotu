@@ -1,10 +1,10 @@
 // EVLİYA sistem şeması (düğümler, topic'ler, TF).
 // Konum bulma modu çalışırken "ros2 node info" çıktısından çıkarıldı.
+// Nav2 kutusu: navigation.launch.py ve nav2.yaml'a göre (Hüseyin).
 // Yeniden üretmek için (konteyner terminalinde, /ws klasöründe):
 //   dot -Tpng -Gdpi=130 docs/img/sistem_semasi.dot -o docs/img/sistem_semasi.png
-// Hüseyin: Nav2 kutusundaki düğümleri kendi navigation.launch.py dosyana göre güncelle.
 digraph evliya {
-  rankdir=LR; newrank=true; nodesep=0.35; ranksep=1.1; fontname="DejaVu Sans"; fontsize=13;
+  rankdir=LR; newrank=true; compound=true; nodesep=0.35; ranksep=1.1; fontname="DejaVu Sans"; fontsize=13;
   node [fontname="DejaVu Sans", fontsize=12, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#33527a"];
   edge [fontname="DejaVu Sans Mono", fontsize=10, color="#444444"];
 
@@ -14,6 +14,7 @@ digraph evliya {
   rsp [label="robot_state_publisher"];
   rviz [label="rviz"];
   teleop [label="teleop_twist_keyboard\n(elle sürüş)"];
+  devriye [label="devriye.py\n(Salon 1 → 2 → 3 → şarj)", fillcolor="#fff7d6", color="#a08a1b"];
 
   subgraph cluster_konum {
     label="Konum bulma (İsa)"; style="rounded,filled"; fillcolor="#e9f7ec"; color="#3c8c4f";
@@ -21,8 +22,17 @@ digraph evliya {
     yonetici [label="lifecycle_manager_\nlocalization"];
   }
   subgraph cluster_nav {
-    label="Navigasyon – Nav2 (Hüseyin tamamlayacak)"; style="rounded,dashed"; color="#999999"; fontcolor="#777777";
-    nav2 [label="Nav2 düğümleri\nplanlayıcı · kontrolcü · costmap'ler", style="rounded,dashed", color="#999999", fontcolor="#777777"];
+    label="Navigasyon – Nav2 (Hüseyin)"; style="rounded,filled"; fillcolor="#e8f1fb"; color="#2f6db5";
+    bt_navigator [label="bt_navigator\n(davranış ağacı)"];
+    planner_server [label="planner_server\nNavFn · global costmap"];
+    smoother_server [label="smoother_server"];
+    controller_server [label="controller_server\nDWB · yerel costmap"];
+    behavior_server [label="behavior_server\nspin · backup · wait"];
+    waypoint_follower;
+    velocity_smoother;
+    collision_monitor;
+    { rank=same; bt_navigator; waypoint_follower; yonetici_nav; }
+    yonetici_nav [label="lifecycle_manager_navigation\n(bu kutudaki 8 düğümü\nconfigure / activate eder)", style="rounded,dashed,filled"];
   }
   subgraph cluster_tf {
     label="TF ağacı (kim yayınlıyor?)"; style="rounded,filled"; fillcolor="#f7f0fa"; color="#7d4b94";
@@ -33,6 +43,7 @@ digraph evliya {
     base_link -> lidar_link [label="robot_state_\npublisher"];
   }
 
+  // Konum bulma tarafı
   gazebo -> kopru [label="/clock  /scan  /odom\n/tf  /joint_states"];
   kopru -> gazebo [label="/cmd_vel"];
   teleop -> kopru [label="/cmd_vel"];
@@ -48,8 +59,26 @@ digraph evliya {
   yonetici -> amcl [style=dotted];
   amcl -> rviz [label="/particle_cloud"];
   rviz -> amcl [label="/initialpose", constraint=false];
-  amcl -> nav2 [label="/tf (map → odom)", style=dashed, color="#999999", fontcolor="#777777"];
-  map_server -> nav2 [label="/map", style=dashed, color="#999999", fontcolor="#777777"];
-  kopru -> nav2 [label="/scan  /odom", style=dashed, color="#999999", fontcolor="#777777"];
-  nav2 -> kopru [label="/cmd_vel", style=dashed, color="#999999", fontcolor="#777777", constraint=false];
+
+  // Navigasyon tarafı: hedef
+  rviz -> bt_navigator [label="Nav2 Goal\n(navigate_to_pose eylemi)", color="#2f6db5", fontcolor="#2f6db5"];
+  devriye -> bt_navigator [label="navigate_to_pose eylemi", color="#2f6db5", fontcolor="#2f6db5"];
+  bt_navigator -> planner_server [label="compute_path_to_pose", color="#2f6db5"];
+  bt_navigator -> smoother_server [label="smooth_path", color="#2f6db5"];
+  bt_navigator -> controller_server [label="follow_path", color="#2f6db5"];
+  bt_navigator -> behavior_server [label="kurtarma", color="#2f6db5"];
+
+  // Navigasyon tarafı: girdiler (kutunun tamamına; costmap'ler ve collision_monitor kullanır)
+  map_server -> bt_navigator [label="/map", lhead=cluster_nav];
+  amcl -> bt_navigator [label="/tf (map → odom)", lhead=cluster_nav];
+  kopru -> bt_navigator [label="/scan  /odom", lhead=cluster_nav];
+
+  // Hız komutu zinciri
+  controller_server -> velocity_smoother [label="/cmd_vel_nav"];
+  behavior_server -> velocity_smoother [label="/cmd_vel_nav"];
+  velocity_smoother -> collision_monitor [label="/cmd_vel_smoothed"];
+  collision_monitor -> kopru [label="/cmd_vel", constraint=false, color="#2f6db5", fontcolor="#2f6db5", penwidth=1.6];
+
+  // RViz'de görünenler
+  controller_server -> rviz [label="/plan  /local_plan  costmap'ler", ltail=cluster_nav, constraint=false];
 }

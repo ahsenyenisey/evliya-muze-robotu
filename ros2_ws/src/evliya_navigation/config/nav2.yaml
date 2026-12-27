@@ -1,0 +1,384 @@
+# =====================================================================
+# Nav2 ayarları – EVLİYA navigasyon (ödevin 3. adımı)
+#
+# Taban: Nav2'nin kendi örneği (nav2_bringup/params/nav2_params.yaml, Lyrical).
+# "# DEĞİŞTİ" yazan satırlar EVLİYA ve müze için değiştirdiklerimiz veya
+# eklediklerimiz; gerekçeleri yanlarında. Diğer satırlar varsayılan değerinde.
+#
+# Bu dosyada OLMAYANLAR (bilerek çıkarıldı):
+#   amcl, map_server        : İsa'nın config/amcl.yaml dosyasında
+#   route_server            : rota grafiği (graph) kullanmıyoruz, harita üstünde serbest plan yapıyoruz
+#   docking_server,
+#   following_server        : otomatik şarja yanaşma / kişi takibi yok
+#   keepout / speed filtreleri, map_saver, loopback_simulator : kullanılmıyor
+#   Bu düğümleri navigation.launch.py hiç başlatmıyor; hem işlemci rahatlıyor
+#   hem de ayarı eksik bir düğüm bütün Nav2'nin açılmasını engellemiyor.
+#
+# EVLİYA'nın verileri (ayarların dayanağı):
+#   Yuvarlak gövde, yarıçap 0.21 m, diferansiyel sürüş, yerinde dönebiliyor.
+#   Gazebo hız sınırları: ileri 0.3 m/s, dönüş 1.0 rad/s,
+#   ivme 0.5 m/s², açısal ivme 1.5 rad/s²  (evliya_description/urdf/surus.gazebo.xacro)
+#   LiDAR: /scan, 360°, 0.12–12 m, frame lidar_link (yerden 0.44 m)
+#   TF: map → odom → base_link → lidar_link   (base_footprint YOK)
+#   /cmd_vel tipi geometry_msgs/msg/Twist (köprü stamped değil)
+#
+# Hız komutunun yolu:
+#   controller_server ─cmd_vel_nav→ velocity_smoother ─cmd_vel_smoothed→
+#   collision_monitor ─cmd_vel→ köprü → Gazebo
+# =====================================================================
+
+bt_navigator:
+  ros__parameters:
+    use_sim_time: true                        # DEĞİŞTİ: Gazebo saati (ödev şartı)
+    global_frame: map
+    robot_base_frame: base_link
+    odom_topic: odom
+    bt_loop_duration: 10
+    filter_duration: 0.3
+    default_server_timeout: 20
+    default_cancel_timeout: 50
+    wait_for_service_timeout: 1000
+    introspection_mode: "disabled"
+    navigators: ["navigate_to_pose", "navigate_through_poses"]
+    navigate_to_pose:
+      plugin: "nav2_bt_navigator::NavigateToPoseNavigator"
+      enable_groot_monitoring: false
+      groot_server_port: 1667
+      search_window: 2.0
+    navigate_through_poses:
+      plugin: "nav2_bt_navigator::NavigateThroughPosesNavigator"
+      enable_groot_monitoring: false
+      groot_server_port: 1669
+      search_window: 2.0
+    bt_search_directories:
+      - $(find-pkg-share nav2_bt_navigator)/behavior_trees
+    # Davranış ağacı olarak varsayılanı kullanıyoruz:
+    #   navigate_to_pose_w_replanning_and_recovery.xml
+    #   (yolu belirli aralıklarla yeniden planlar; takılırsa costmap temizler, döner, bekler, geri gider)
+    error_code_name_prefixes:
+      - assisted_teleop
+      - backup
+      - compute_path
+      - drive_on_heading
+      - follow_path
+      - nav_thru_poses
+      - nav_to_pose
+      - spin
+      - smoother
+      - wait
+      # DEĞİŞTİ: dock_robot, undock_robot, follow_object, route çıkarıldı; o sunucuları başlatmıyoruz
+
+controller_server:
+  ros__parameters:
+    use_sim_time: true                        # DEĞİŞTİ: Gazebo saati (ödev şartı)
+    enable_stamped_cmd_vel: false             # DEĞİŞTİ: Lyrical varsayılanı TwistStamped; köprü düz Twist bekliyor, yoksa robot kıpırdamaz
+    controller_frequency: 10.0                # DEĞİŞTİ: 20 → 10 Hz; konteyner işlemciyle çiziyor, 0.3 m/s robot için 10 Hz yeterli
+    costmap_update_timeout: 0.30
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.5
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 0.3
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["general_goal_checker"]
+    controller_plugins: ["FollowPath"]
+    path_handler_plugins: ["PathHandler"]
+    use_realtime_priority: false
+    speed_limit_topic: "speed_limit"
+
+    # İlerleme kontrolü: 10 s içinde 0.5 m ilerlemezse "takıldım" der, kurtarma davranışları başlar
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.5
+      movement_time_allowance: 15.0           # DEĞİŞTİ: 10 → 15 s; 0.3 m/s robot sandığın etrafından dolaşırken yavaşlıyor, erken "takıldı" demesin
+    # Hedefe varış kontrolü
+    general_goal_checker:
+      stateful: true
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.20                 # DEĞİŞTİ: 0.25 → 0.20 m; salon ortasında 20 cm yeterli hassasiyet, daha azında AMCL gürültüsüyle salınabilir
+      yaw_goal_tolerance: 0.25
+      path_length_tolerance: 1.0
+    PathHandler:
+      plugin: "nav2_controller::FeasiblePathHandler"
+      prune_distance: 2.0
+      enforce_path_inversion: false
+      enforce_path_rotation: false
+      inversion_xy_tolerance: 0.2
+      inversion_yaw_tolerance: 0.4
+      minimum_rotation_angle: 0.785
+      reject_unit_path: false
+
+    # ---- Yerel planlayıcı: DWB ----
+    # DEĞİŞTİ: örnekteki MPPI yerine DWB (tasarim.md bölüm 7).
+    #   MPPI her döngüde 2000 yörünge örnekliyor → yazılımsal render yapan konteynerde işlemciyi boğuyor.
+    #   Regulated Pure Pursuit engelden dolaşmak yerine durma eğiliminde; sandık testinde işimize yaramaz.
+    #   DWB: birkaç yüz (hız, dönüş) çiftini 1.5 s ileri simüle eder, "critic"lerle puanlar, en iyisini seçer.
+    FollowPath:
+      plugin: "dwb_core::DWBLocalPlanner"     # DEĞİŞTİ: MPPI → DWB (yukarıda)
+      debug_trajectory_details: true          # DEĞİŞTİ: denenen yörüngeleri yayınlar; RViz'de "neden bu yolu seçti" gösterilebilir
+      # Hız sınırları = Gazebo'daki DiffDrive sınırları
+      min_vel_x: 0.0                          # DEĞİŞTİ: geri gitme yok; yuvarlak robot yerinde dönüp ileri gidebilir, arkasında LiDAR kör noktası yok ama geri sürüş gereksiz
+      min_vel_y: 0.0                          # DEĞİŞTİ: diferansiyel sürüş, yana gidemez
+      max_vel_x: 0.3                          # DEĞİŞTİ: Gazebo max_linear_velocity 0.3 m/s
+      max_vel_y: 0.0                          # DEĞİŞTİ: yana gidemez
+      max_vel_theta: 1.0                      # DEĞİŞTİ: Gazebo max_angular_velocity 1.0 rad/s
+      min_speed_xy: 0.0
+      max_speed_xy: 0.3                       # DEĞİŞTİ: max_vel_x ile aynı
+      min_speed_theta: 0.0
+      # İvme sınırları = Gazebo'daki DiffDrive sınırları (aşarsa teker kayar, odometri bozulur)
+      acc_lim_x: 0.5                          # DEĞİŞTİ: Gazebo max_linear_acceleration 0.5 m/s²
+      acc_lim_y: 0.0                          # DEĞİŞTİ: yana hareket yok
+      acc_lim_theta: 1.5                      # DEĞİŞTİ: Gazebo max_angular_acceleration 1.5 rad/s²; haritalamada teker kaymasını bu sınırla çözmüştük
+      decel_lim_x: -0.5                       # DEĞİŞTİ: aynı gerekçe
+      decel_lim_y: 0.0                        # DEĞİŞTİ: yana hareket yok
+      decel_lim_theta: -1.5                   # DEĞİŞTİ: aynı gerekçe
+      # Örnekleme: kaç farklı hız denenecek
+      vx_samples: 15                          # DEĞİŞTİ: 20 → 15; hız aralığı dar (0–0.3), daha az örnek yeterli, işlemci rahatlar
+      vy_samples: 1                           # DEĞİŞTİ: yana hız yok, tek örnek (0)
+      vtheta_samples: 20
+      sim_time: 1.5                           # DEĞİŞTİ: her yörüngeyi 1.5 s ileri simüle et; 0.3 m/s'de ~45 cm, yerel costmap'in (3 m) içinde kalır
+      linear_granularity: 0.05
+      angular_granularity: 0.025
+      transform_tolerance: 0.2
+      xy_goal_tolerance: 0.20                 # DEĞİŞTİ: goal checker ile aynı
+      trans_stopped_velocity: 0.25
+      short_circuit_trajectory_evaluation: true
+      stateful: true
+      # Critic'ler: her yörüngeye ceza puanı verir; toplam en düşük olan seçilir
+      #   BaseObstacle : costmap'te pahalı hücrelerden geçen yörüngeye ceza (eserlerden uzak dur)
+      #   PathAlign    : global plana paralel gitmeyene ceza
+      #   PathDist     : global plandan uzaklaşana ceza
+      #   GoalAlign    : hedefe yönelmeyene ceza
+      #   GoalDist     : hedefe yaklaşmayana ceza
+      #   RotateToGoal : hedefe varınca yerinde dönüp doğru yöne bakmasını sağlar
+      #   Oscillation  : ileri-geri / sağa-sola titremeyi engeller
+      critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
+      BaseObstacle.scale: 0.05                # DEĞİŞTİ: 0.02 → 0.05; eserlerin etrafındaki şişirilmiş bölgeye girmeyi daha pahalı yap
+      PathAlign.scale: 32.0
+      PathAlign.forward_point_distance: 0.1
+      GoalAlign.scale: 24.0
+      GoalAlign.forward_point_distance: 0.1
+      PathDist.scale: 24.0                    # DEĞİŞTİ: 32 → 24; plana yapışmayı biraz gevşet ki haritada olmayan sandığın etrafından dolaşabilsin
+      GoalDist.scale: 24.0
+      RotateToGoal.scale: 32.0
+      RotateToGoal.slowing_factor: 5.0
+      RotateToGoal.lookahead_time: -1.0
+
+# ---------------------------------------------------------------------
+# Yerel costmap: robotun etrafındaki 3×3 m, robotla birlikte kayan pencere.
+# Yalnızca LiDAR'ın o an gördüğünü kullanır → haritada olmayan sandık burada belirir.
+# ---------------------------------------------------------------------
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      use_sim_time: true                      # DEĞİŞTİ: Gazebo saati (ödev şartı)
+      update_frequency: 5.0
+      publish_frequency: 2.0
+      global_frame: odom
+      robot_base_frame: base_link
+      rolling_window: true
+      width: 3
+      height: 3
+      resolution: 0.05
+      robot_radius: 0.21                      # DEĞİŞTİ: 0.22 → 0.21 m; EVLİYA'nın gövde yarıçapı
+      plugins: ["obstacle_layer", "inflation_layer"]   # DEĞİŞTİ: voxel_layer → obstacle_layer; tek düzlemli 2B LiDAR'da 3B voksel gereksiz, işlemciyi yorar
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"   # DEĞİŞTİ: VoxelLayer yerine (yukarıda)
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: /scan                        # DEĞİŞTİ: scan → /scan; köprü mutlak adla yayınlıyor, namespace eklenmesin
+          max_obstacle_height: 2.0
+          clearing: true                      # LiDAR ışını boş geçtiği hücreleri temizler → sandık kaldırılınca yeri de temizlenir
+          marking: true                       # LiDAR'ın çarptığı hücreyi engel olarak işaretler
+          data_type: "LaserScan"
+          raytrace_max_range: 3.0             # pencere 3 m olduğu için yeterli
+          raytrace_min_range: 0.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 3.0
+        inflation_radius: 0.45                # DEĞİŞTİ: 0.70 → 0.45 m; global costmap ile aynı (gerekçe aşağıda)
+      always_send_full_costmap: true
+      introspection_mode: "disabled"
+
+# ---------------------------------------------------------------------
+# Global costmap: bütün müze. Kayıtlı harita + LiDAR + şişirme.
+# ---------------------------------------------------------------------
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      use_sim_time: true                      # DEĞİŞTİ: Gazebo saati (ödev şartı)
+      update_frequency: 1.0
+      publish_frequency: 1.0
+      global_frame: map
+      robot_base_frame: base_link
+      robot_radius: 0.21                      # DEĞİŞTİ: 0.22 → 0.21 m; EVLİYA'nın gövde yarıçapı
+      resolution: 0.05
+      track_unknown_space: true
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        map_subscribe_transient_local: true
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: scan
+        scan:
+          topic: /scan                        # DEĞİŞTİ: scan → /scan; köprü mutlak adla yayınlıyor
+          max_obstacle_height: 2.0
+          clearing: true
+          marking: true
+          data_type: "LaserScan"
+          raytrace_max_range: 6.0             # DEĞİŞTİ: 3 → 6 m; LiDAR 12 m görüyor, uzaktaki eski engel izlerini de temizlesin
+          raytrace_min_range: 0.0
+          obstacle_max_range: 5.0             # DEĞİŞTİ: 2.5 → 5 m; sandığı salona girmeden görüp global planı erkenden değiştirsin (12 m'nin uç kısmı gürültülü, 5 m güvenli)
+          obstacle_min_range: 0.0
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 3.0
+        # DEĞİŞTİ: 0.70 → 0.45 m.
+        #   Kapılar 1.2 m: robot kapının ortasından geçerken kenarlara 0.6 m uzakta.
+        #   0.70'te kapı ortası bile "pahalı" bölgede kalıyor, planlayıcı kapıdan geçmekte zorlanıyor.
+        #   0.45'te kapı ortası serbest, ama eserlerin 45 cm çevresi hâlâ pahalı → robot eserlere sürtünmez.
+        inflation_radius: 0.45
+      always_send_full_costmap: true
+      introspection_mode: "disabled"
+
+# ---------------------------------------------------------------------
+# Global planlayıcı: NavFn
+# ---------------------------------------------------------------------
+planner_server:
+  ros__parameters:
+    use_sim_time: true                        # DEĞİŞTİ: Gazebo saati (ödev şartı)
+    allow_partial_planning: false
+    expected_planner_frequency: 20.0
+    planner_plugins: ["GridBased"]
+    costmap_update_timeout: 1.0
+    introspection_mode: "disabled"
+    GridBased:
+      plugin: "nav2_navfn_planner::NavfnPlanner"
+      tolerance: 0.25                         # DEĞİŞTİ: 0.5 → 0.25 m; hedef engelliyse en fazla 25 cm yakınına plan yap, salonun yanlış yerine gitmesin
+      # use_astar: false → Dijkstra. Harita küçük (398×277 hücre), Dijkstra milisaniyeler içinde bitiyor
+      # ve her zaman en kısa yolu buluyor. A* yalnızca büyük haritada hız kazandırır.
+      use_astar: false
+      max_cycles_factor: 4
+      allow_unknown: true
+
+smoother_server:
+  ros__parameters:
+    use_sim_time: true                        # DEĞİŞTİ: Gazebo saati (ödev şartı)
+    smoother_plugins: ["simple_smoother"]     # DEĞİŞTİ: route_smoother çıkarıldı; route_server yok
+    simple_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+      tolerance: 1.0e-10
+      max_its: 1000
+      refinement_num: 2
+      enforce_path_inversion: true
+      do_refinement: true
+
+# ---------------------------------------------------------------------
+# Kurtarma davranışları (takılınca: yerinde dön, geri git, bekle)
+# ---------------------------------------------------------------------
+behavior_server:
+  ros__parameters:
+    use_sim_time: true                        # DEĞİŞTİ: Gazebo saati (ödev şartı)
+    enable_stamped_cmd_vel: false             # DEĞİŞTİ: düz Twist (controller_server ile aynı gerekçe)
+    local_costmap_topic: local_costmap/costmap_raw
+    global_costmap_topic: global_costmap/costmap_raw
+    local_footprint_topic: local_costmap/published_footprint
+    global_footprint_topic: global_costmap/published_footprint
+    cycle_frequency: 10.0
+    behavior_plugins: ["spin", "backup", "drive_on_heading", "assisted_teleop", "wait"]
+    spin:
+      plugin: "nav2_behaviors::Spin"
+    backup:
+      plugin: "nav2_behaviors::BackUp"
+      acceleration_limit: 0.5                 # DEĞİŞTİ: 2.5 → 0.5 m/s²; Gazebo ivme sınırı
+      deceleration_limit: -0.5                # DEĞİŞTİ: aynı gerekçe
+      minimum_speed: 0.10
+    drive_on_heading:
+      plugin: "nav2_behaviors::DriveOnHeading"
+      acceleration_limit: 0.5                 # DEĞİŞTİ: 2.5 → 0.5 m/s²; Gazebo ivme sınırı
+      deceleration_limit: -0.5                # DEĞİŞTİ: aynı gerekçe
+      minimum_speed: 0.10
+    wait:
+      plugin: "nav2_behaviors::Wait"
+    assisted_teleop:
+      plugin: "nav2_behaviors::AssistedTeleop"
+    local_frame: odom
+    global_frame: map
+    robot_base_frame: base_link
+    transform_tolerance: 0.1
+    simulate_ahead_time: 2.0
+    max_rotational_vel: 1.0
+    min_rotational_vel: 0.4
+    rotational_acc_lim: 1.5                   # DEĞİŞTİ: 3.2 → 1.5 rad/s²; Gazebo açısal ivme sınırı, aşarsa teker kayar
+
+waypoint_follower:
+  ros__parameters:
+    use_sim_time: true                        # DEĞİŞTİ: Gazebo saati (ödev şartı)
+    loop_rate: 20
+    stop_on_failure: false
+    introspection_mode: "disabled"
+    waypoint_task_executor_plugin: "wait_at_waypoint"
+    wait_at_waypoint:
+      plugin: "nav2_waypoint_follower::WaitAtWaypoint"
+      enabled: true
+      waypoint_pause_duration: 2000           # DEĞİŞTİ: 200 ms → 2 s; devriye her salonda kısa bir süre durup "kontrol etsin"
+
+# ---------------------------------------------------------------------
+# Hız yumuşatıcı: planlayıcının komutlarını robotun ivme sınırına göre yumuşatır
+# ---------------------------------------------------------------------
+velocity_smoother:
+  ros__parameters:
+    use_sim_time: true                        # DEĞİŞTİ: Gazebo saati (ödev şartı)
+    enable_stamped_cmd_vel: false             # DEĞİŞTİ: düz Twist
+    smoothing_frequency: 20.0
+    scale_velocities: false
+    feedback: "OPEN_LOOP"
+    max_velocity: [0.3, 0.0, 1.0]             # DEĞİŞTİ: [0.5, 0, 2.0] → Gazebo sınırları 0.3 m/s, 1.0 rad/s
+    min_velocity: [-0.15, 0.0, -1.0]          # DEĞİŞTİ: geri gitme yalnızca kurtarma (backup) için, yavaş
+    max_accel: [0.5, 0.0, 1.5]                # DEĞİŞTİ: [3.0, 0, 3.5] → Gazebo ivme sınırları
+    max_decel: [-0.5, 0.0, -1.5]              # DEĞİŞTİ: aynı gerekçe
+    odom_topic: "odom"
+    odom_duration: 0.1
+    deadband_velocity: [0.0, 0.0, 0.0]
+    velocity_timeout: 1.0
+
+# ---------------------------------------------------------------------
+# Çarpışma izleyici: son güvenlik katmanı. Komut /cmd_vel'e gitmeden önce
+# robotun 1.2 s sonra bir engele değip değmeyeceğini kontrol eder, gerekirse yavaşlatır.
+# Yuvarlak robotta footprint, costmap'in yarıçaptan ürettiği çemberdir.
+# ---------------------------------------------------------------------
+collision_monitor:
+  ros__parameters:
+    use_sim_time: true                        # DEĞİŞTİ: Gazebo saati (ödev şartı)
+    enable_stamped_cmd_vel: false             # DEĞİŞTİ: düz Twist; bu düğüm /cmd_vel'i doğrudan köprüye yayınlıyor
+    enabled: true
+    base_frame_id: "base_link"                # DEĞİŞTİ: base_footprint → base_link; EVLİYA'da base_footprint yok
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "cmd_vel_smoothed"
+    cmd_vel_out_topic: "cmd_vel"
+    state_topic: "collision_monitor_state"
+    transform_tolerance: 0.2
+    source_timeout: 1.0
+    base_shift_correction: true
+    stop_pub_timeout: 2.0
+    polygons: ["FootprintApproach"]
+    FootprintApproach:
+      type: "polygon"
+      action_type: "approach"
+      footprint_topic: "local_costmap/published_footprint"
+      time_before_collision: 1.2
+      simulation_time_step: 0.1
+      min_points: 6
+      visualize: false
+      enabled: true
+    observation_sources: ["scan"]
+    scan:
+      type: "scan"
+      topic: "/scan"                          # DEĞİŞTİ: scan → /scan; köprü mutlak adla yayınlıyor
+      min_height: 0.15
+      max_height: 2.0
+      enabled: true
