@@ -97,4 +97,48 @@ ros2 run rqt_tf_tree rqt_tf_tree      # birkaç saniye sonra yenile düğmesine 
 
 Ayrıntılar ve test sonuçları: [docs/rapor/konum_bulma.md](docs/rapor/konum_bulma.md)
 
-> Navigasyon adımı eklenecektir.
+## 3) Navigasyon (Nav2)
+
+Kayıtlı harita ve AMCL ile birlikte Nav2'yi açar. SLAM çalışmaz.
+
+```bash
+ros2 launch evliya_navigation navigation.launch.py         # müze + robot + harita + AMCL + Nav2 + RViz
+```
+
+Terminalde iki kez `Managed nodes are active` yazınca sistem hazırdır (biri konum bulma, biri Nav2).
+
+### Üç salonu sırayla gezme
+
+```bash
+ros2 run evliya_navigation devriye.py                      # 2. terminal: Salon 1 → Salon 2 → Salon 3 → şarj
+```
+
+Tur yaklaşık 3 dakika sürer ve sonunda hangi hedeflere ulaşıldığı yazılır. Bir hedefe ulaşılamazsa
+sonrakiyle devam eder. Tek bir hedef göndermek için RViz'deki **Nav2 Goal** aracıyla haritaya tıklayıp
+yönü sürükleyin.
+
+RViz'de mavi çizgi global plan, sarı çizgi yerel plan, robotun çevresindeki kare yerel costmap'tir.
+
+### Haritada olmayan engel
+
+Koridora, haritada bulunmayan bir nakliye sandığı koyar:
+
+```bash
+ros2 launch evliya_navigation navigation.launch.py \
+    sandik:=true sandik_x:=10.2 sandik_y:=5.5
+ros2 run evliya_navigation devriye.py                      # 2. terminal
+```
+
+Robot sandıkla Salon 3'ten şarj istasyonuna dönerken karşılaşır ve etrafından dolaşır.
+`sandik_x`, `sandik_y` dünya koordinatıdır.
+
+> Sandığı varsayılan yerinde (3.9, 5.0) bırakırsanız robot hol geçişinin önünde takılabilir.
+> Ayrıntı raporun 6.5 bölümünde.
+
+![Sandıktan kaçınma](docs/img/nav_kacinma_yakin.png)
+
+`gazebo_arayuz:=false` ile Gazebo penceresiz, daha hızlı çalışır.
+
+## Rapor
+
+[Grup raporu (PDF)](docs/rapor/1306230123_1306220177_1306230081.pdf)

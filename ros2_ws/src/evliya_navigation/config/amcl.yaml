@@ -35,11 +35,8 @@ amcl:
     # Şarj istasyonundan başlayan robot bu yüzden haritada (0, 0, 0)'dadır.
     # lokalizasyon.launch.py'deki baslangic_x/y/yaw argümanları bu değerlerin yerine geçer.
     set_initial_pose: true        # DEĞİŞTİ: false → true; RViz'den elle konum vermeden başlasın
-    initial_pose:                 # DEĞİŞTİ: şarj istasyonunun haritadaki yeri
-      x: 0.0
-      y: 0.0
-      z: 0.0
-      yaw: 0.0
+    # initial_pose burada YOK: konumu lokalizasyon.launch.py veriyor (baslangic_x/y/yaw, varsayılan 0).
+    # İki yerde yazılınca navigation.launch.py ile açıldığında buradaki sıfırlar kazanıyordu.
 
     # ---- Robotun hareket modeli ----
     robot_model_type: "nav2_amcl::DifferentialMotionModel"   # EVLİYA iki tekerlekli (diferansiyel)
