@@ -248,7 +248,6 @@ Robot sandığı görünce yolunu yaklaşık 1 m kaydırdı ve durmadan etrafın
 - **Benzer mekânlar:** İki salon birebir aynı olsaydı, robot salondan çıkmadan hangisinde olduğunu bilemezdi.
 - **Az özellikli koridor:** Uzun düz duvarlar arasında robot koridorun neresinde olduğundan daha az emin. Yayılım 0,22 m'den 0,29 m'ye çıktı.
 - **Duvar ucuna yakın engeller:** Engel dar bir geçidin hemen önündeyse yerel planlayıcı takılabiliyor (bölüm 6.5). Devriye düğümü 240 s sonra o hedefi bırakıp sonrakine geçiyor.
-- **Salon 2 → Salon 3 geçişi:** Sandık olmadan da bazı devriyelerde robot Salon 2'den çıkarken yerel planlayıcı ilerleyemedi ("Failed to make progress") ve devriye 3/4 hedefle bitti. Aynı hedef tek başına gönderildiğinde ve diğer devriyelerde Salon 3'e ulaşıldı. Devriye düğümü bu durumda Salon 3'ü "kontrol edilemedi" diye not edip şarj istasyonuna dönüyor.
 - **Odometriye bağımlılık:** Robot bir yere sürtüp tekerlekleri boşa dönerse hem harita hem konum tahmini bozulabiliyor.
 - **Yalnızca simülasyon:** Sistem gerçek bir robotta denenmedi.
 
