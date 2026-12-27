@@ -6,7 +6,16 @@ Tek komutla:  müze dünyası + robot + kayıtlı harita + konum bulma (AMCL) + 
 
 Hedef göndermek:
   - RViz'de üstteki "Nav2 Goal" aracıyla haritaya tıklayıp sürükle (yön).
-  - Devriye: ros2 run evliya_navigation devriye.py   (sonraki aşamada eklenecek)
+  - Devriye: ros2 run evliya_navigation devriye.py
+
+HARİTADA OLMAYAN ENGEL (nakliye sandığı):
+  ros2 launch evliya_navigation navigation.launch.py sandik:=true
+  Sandık models/nakliye_sandigi.sdf (60 x 40 x 50 cm). Varsayılan yeri koridorun ortası,
+  Salon 1'e giden planın üstü: DÜNYA (3.9, 5.0) = HARİTA (2.7, 3.0). Başka yere koymak için
+  sandik_x:=... sandik_y:=... (DÜNYA koordinatı). Sistem açıkken sonradan eklemek için:
+  ros2 run ros_gz_sim create -world muze -file \
+      $(ros2 pkg prefix evliya_navigation)/share/evliya_navigation/models/nakliye_sandigi.sdf \
+      -name nakliye_sandigi -x 3.9 -y 5.0 -z 0
 
 YANLIŞ BAŞLANGIÇ TESTİ (İsa'nın testi, bu launch ile de çalışır):
   ros2 launch evliya_navigation navigation.launch.py x:=9.8 y:=8.0 \
@@ -66,6 +75,13 @@ def generate_launch_description():
         DeclareLaunchArgument('gazebo_arayuz', default_value='true',
                               description='false: Gazebo penceresi açılmaz (daha hızlı)'),
         DeclareLaunchArgument('rviz', default_value='true', description='RViz açılsın mı'),
+        # Haritada olmayan engel testi: sandık yalnızca sandik:=true verilince eklenir
+        DeclareLaunchArgument('sandik', default_value='false',
+                              description='true: nakliye sandığını dünyaya ekle'),
+        DeclareLaunchArgument('sandik_x', default_value='3.9',
+                              description='Sandığın x konumu (m, DÜNYA koordinatı)'),
+        DeclareLaunchArgument('sandik_y', default_value='5.0',
+                              description='Sandığın y konumu (m, DÜNYA koordinatı)'),
         DeclareLaunchArgument('nav2_ayari',
                               default_value=os.path.join(nav_pkg, 'config', 'nav2.yaml'),
                               description='Nav2 ayar dosyası'),
@@ -138,6 +154,21 @@ def generate_launch_description():
         output='screen',
     )
 
+    # 5) Nakliye sandığı: ros_gz_sim'in create programı modeli çalışan "muze" dünyasına ekler.
+    #    Dünya muze.sdf olarak sabit kalıyor; sandık simülasyon açıldıktan sonra konuyor.
+    sandik = Node(
+        package='ros_gz_sim',
+        executable='create',
+        arguments=['-world', 'muze',
+                   '-file', os.path.join(nav_pkg, 'models', 'nakliye_sandigi.sdf'),
+                   '-name', 'nakliye_sandigi',
+                   '-x', LaunchConfiguration('sandik_x'),
+                   '-y', LaunchConfiguration('sandik_y'),
+                   '-z', '0'],
+        condition=IfCondition(LaunchConfiguration('sandik')),
+        output='screen',
+    )
+
     # Nav2'yi birkaç saniye sonra başlat: önce Gazebo, robot, harita ve AMCL ayağa kalksın,
     # yoksa costmap'ler "map → base_link dönüşümü yok" diye uyarı yağdırır.
     nav2_gecikmeli = TimerAction(period=5.0, actions=nav2_dugumleri + [yonetici])
@@ -145,7 +176,10 @@ def generate_launch_description():
     return LaunchDescription(argumanlar + [
         # use_sim_time bu dosyadaki bütün düğümlere (ödev şartı); yaml'da da ayrıca var
         SetParameter('use_sim_time', True),
-        GroupAction([konum_bulma], scoped=True),  # rviz:=false dışarı sızmasın
+        # scoped=True: İsa dosyasına verdiğimiz rviz:=false ayarı dışarı sızıp bizim RViz'imizi de kapatmasın
+        GroupAction([konum_bulma], scoped=True),
         nav2_gecikmeli,
+        # Sandığı da Gazebo dünyası yüklendikten sonra ekle
+        TimerAction(period=5.0, actions=[sandik]),
         rviz,
     ])
